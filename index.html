@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#292c3c">
+  <title>simaybi | Ofisim</title>
+  <script src="ui/prefs.js"></script>
+  <link rel="stylesheet" href="ui/office.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-inner">
+      <a class="brand" href="./" aria-label="simaybi Ofisim ana görünümü"><h1>simaybi <span aria-hidden="true">|</span> Ofisim</h1></a>
+      <nav aria-label="Ofis panelleri">
+        <button class="nav-button" id="team-nav" type="button" aria-controls="team" aria-expanded="false">Ekip</button>
+        <button class="nav-button" id="activity-nav" type="button" aria-controls="activity" aria-expanded="false">Görevler<span id="working" class="working-count" hidden></span></button>
+        <button class="button primary add-button" id="add-agent" type="button" aria-haspopup="dialog"><span aria-hidden="true">👥</span>Çalışanlar</button>
+        <button class="nav-button" id="open-connections" type="button" aria-haspopup="dialog" aria-label="Yapay zekanı bağla"><span class="connection-name">Yapay zekanı bağla</span><span class="connection-short" aria-hidden="true">Bağla</span></button>
+        <button class="nav-button theme-toggle" id="theme-toggle" type="button" aria-pressed="false"><span class="theme-icon" aria-hidden="true">☾</span><span class="theme-label">Koyu tema</span></button>
+        <select id="language-select" class="language-select" aria-label="Dil" title="Dil"><option value="tr" data-no-i18n>Türkçe</option><option value="en" data-no-i18n>English</option><option value="de" data-no-i18n>Deutsch</option><option value="fr" data-no-i18n>Français</option><option value="es" data-no-i18n>Español</option></select>
+      </nav>
+    </div>
+  </header>
+  <main id="office">
+    <div class="scene" id="scene">
+      <canvas id="office-canvas" tabindex="0" aria-label="Etkileşimli üç boyutlu robot ofisi"></canvas>
+      <div id="scene-labels" class="scene-labels"></div>
+      <p id="scene-fallback" class="scene-fallback" hidden>3B görünüm için WebGL2 gerekir. Ajanları ekip listesinden seçebilirsin.</p>
+      <div class="view-switch" aria-label="Görünüm">
+        <button type="button" data-view-mode="overview" aria-pressed="true">Kuş bakışı</button>
+        <button type="button" data-view-mode="walk" aria-pressed="false">Yürü</button>
+        <button type="button" id="walk-director" aria-controls="director-dialog" aria-expanded="false">Yönetim</button>
+      </div>
+      <div class="scene-hint"><span aria-hidden="true">✥</span> Sürükle ve döndür</div>
+      <div class="scene-tools" aria-label="Kamera kontrolleri">
+        <button type="button" data-camera="in" aria-label="Yakınlaştır" title="Yakınlaştır">＋</button>
+        <button type="button" data-camera="out" aria-label="Uzaklaştır" title="Uzaklaştır">−</button>
+        <button type="button" data-camera="reset" aria-label="Tüm ofisi göster" title="Tüm ofisi göster">⌂</button>
+      </div>
+      <div class="walk-hud" hidden>
+        <i class="walk-crosshair" aria-hidden="true"></i>
+        <button type="button" class="walk-interact" hidden><kbd>E</kbd><span></span></button>
+        <div class="walk-pad" aria-label="Dokunmatik yürüme kontrolleri">
+          <button type="button" data-walk-key="KeyW" aria-label="İleri">↑</button>
+          <button type="button" data-walk-key="KeyA" aria-label="Sola yürü">←</button>
+          <button type="button" data-walk-key="KeyS" aria-label="Geri">↓</button>
+          <button type="button" data-walk-key="KeyD" aria-label="Sağa yürü">→</button>
+        </div>
+        <p class="walk-guide"><span>WASD · Yürü</span><span>Fare · Bak</span><span>Esc · Fareyi bırak</span></p>
+      </div>
+    </div>
+    <aside id="office-drawer" class="office-drawer" aria-label="Ofis paneli" hidden>
+      <section id="team" aria-labelledby="team-title" hidden>
+        <div class="panel-head">
+          <div class="panel-title"><h2 id="team-title">Ekip</h2><span id="team-count" class="count"></span></div>
+          <div class="drawer-actions"><button class="button secondary back-button" id="open-library" type="button">Arşiv</button><button class="button primary" id="add-team" type="button" aria-haspopup="dialog">Çalışanlar</button><button type="button" class="icon-button" data-drawer-close aria-label="Paneli kapat">×</button></div>
+        </div>
+        <button type="button" id="open-director" class="manager-row">
+          <span id="director-card-portrait"></span>
+          <span class="manager-label"><strong id="director-card-title">Yönetici</strong><small id="director-card-provider"></small></span>
+        </button>
+        <button id="open-meeting" type="button" class="button secondary">Toplantı odası</button>
+        <button id="open-ideas" type="button" class="button secondary">Fikir panosu</button>
+        <button id="open-backup" type="button" class="button secondary">Yedekleme</button>
+        <div id="roster" class="roster"></div>
+      </section>
+      <section id="activity" aria-labelledby="activity-title" hidden>
+        <div class="panel-head">
+          <div class="panel-title"><h2 id="activity-title">Görevler</h2><span id="finished" class="count" hidden></span></div>
+          <button type="button" class="icon-button" data-drawer-close aria-label="Paneli kapat">×</button>
+        </div>
+        <details class="office-note" id="activity-usage">
+          <summary>Bugünkü kullanım</summary>
+          <p id="day-tasks"></p><p id="day-tokens"></p>
+        </details>
+        <div id="activity-list"></div>
+      </section>
+      <section id="agent-pane" aria-labelledby="agent-pane-title" hidden>
+        <div class="panel-head">
+          <div class="panel-title"><span id="agent-portrait"></span><div><h2 id="agent-pane-title"></h2><p id="task-target"></p></div></div>
+          <button type="button" class="icon-button" data-drawer-close aria-label="Paneli kapat">×</button>
+        </div>
+        <div class="agent-pane-body">
+          <div class="agent-tools">
+            <button type="button" class="button secondary" id="agent-settings">Model ve efor</button>
+            <button type="button" class="button secondary" id="agent-instructions">Talimat dosyası</button>
+            <button type="button" class="button secondary" id="agent-skills">Skill’ler</button>
+          </div>
+          <div class="mode-box" id="mode-box" hidden>
+            <label for="agent-mode">Çalışma modu</label>
+            <select id="agent-mode"><option value="code">Kod · proje klasöründe dosya düzenler</option><option value="plan">Plan · yalnızca okur ve yanıt yazar</option></select>
+            <p id="mode-note" class="muted"></p>
+            <div class="mode-actions"><button type="button" id="mode-folder" class="button secondary">Proje klasörü seç…</button><button type="button" id="mode-folder-clear" class="button secondary" hidden>Klasörü kaldır</button></div>
+          </div>
+          <div id="agent-overview"></div>
+          <details class="office-note" id="agent-ready">
+            <summary>Hazır görevler <span class="muted" id="agent-ready-count"></span></summary>
+            <div class="ready-tasks" id="agent-assignments"></div>
+            <div class="ready-tasks" id="agent-presets"></div>
+          </details>
+          <form id="task-form">
+            <div class="session-bar" data-session-bar="agent">
+              <div class="session-row"><label>Oturum <select class="session-select"></select></label><button type="button" class="button secondary session-new">Yeni oturum</button><button type="button" class="button secondary session-end" hidden>Oturumu sil</button></div>
+              <div class="session-create" hidden><input maxlength="60" placeholder="Ör. Video 12 · RAG" aria-label="Oturum adı"><button type="button" class="button primary session-save">Oluştur</button><button type="button" class="button secondary session-cancel">Vazgeç</button></div>
+              <p class="session-note muted"></p>
+            </div>
+            <div id="agent-chat" class="director-thread agent-chat" aria-live="polite" hidden></div>
+            <label for="prompt" id="prompt-label">Yeni görev</label>
+            <textarea id="prompt" rows="3" maxlength="12000" placeholder="Bu ajana bir görev ver…" required></textarea>
+            <details id="task-context" class="office-note" hidden>
+              <summary>Görev bağlamı</summary>
+              <label for="context-mode">Kaynak seçimi</label>
+              <select id="context-mode"><option value="auto">İlgili notlar ve pasajlar</option><option value="notes">Yalnızca kısa notlar</option><option value="full">Tam temiz kaynak</option></select>
+              <label for="context-source" id="context-source-label" hidden>Belge</label>
+              <select id="context-source" hidden></select>
+            </details>
+            <div class="voice-actions"><button id="run-task" type="submit" class="button primary">Görevi başlat</button><button id="stop-task" type="button" class="button secondary" hidden>Durdur</button></div>
+          </form>
+          <div class="agent-tools">
+            <button type="button" id="last-job" class="button secondary" hidden>Son görevi aç</button>
+            <button type="button" id="agent-history" class="button secondary">Görev geçmişi</button>
+            <button type="button" id="agent-memory" class="button secondary">Hafıza</button>
+            <button type="button" id="agent-library" class="button secondary">Arşiv</button>
+          </div>
+          <details class="office-note" id="agent-stats">
+            <summary id="agent-status">İstek bekliyor</summary>
+            <div id="terminal-info" hidden>
+              <p id="terminal-sessions"></p>
+              <label>Terminal için ajan kimliği <input id="terminal-agent-id" readonly></label>
+            </div>
+          </details>
+        </div>
+      </section>
+      <section id="result-pane" aria-labelledby="result-title" hidden>
+        <div class="panel-head"><h2 id="result-title">Görev sonucu</h2><div class="drawer-actions"><button type="button" class="button secondary back-button" id="result-back">Geri</button><button type="button" class="icon-button" data-drawer-close aria-label="Paneli kapat">×</button></div></div>
+        <div class="result-pane-body">
+          <p id="result-meta"></p><div id="result-content"></div>
+          <p id="result-context"></p>
+          <div class="dialog-actions">
+            <button type="button" class="button secondary" id="copy-result">Çıktıyı kopyala</button>
+            <label id="pass-target-label" class="muted">Hedef ajan <select id="pass-target"></select></label>
+            <button type="button" class="button secondary" id="pass-result">Başka ajana aktar</button>
+            <button type="button" class="button secondary" id="remember-result">Hafızaya al</button>
+            <button type="button" class="button secondary" id="pin-result">Panoya ekle</button>
+            <button type="button" class="button secondary" id="rerun-result" hidden>Yeniden çalıştır</button>
+          </div>
+        </div>
+      </section>
+      <section id="ideas-pane" aria-labelledby="ideas-title" hidden>
+        <div class="panel-head"><h2 id="ideas-title">Fikir Panosu</h2><button type="button" class="icon-button" data-drawer-close aria-label="Paneli kapat">×</button></div>
+        <div class="agent-pane-body">
+          <form id="idea-form">
+            <label for="idea-text">Yeni fikir</label>
+            <textarea id="idea-text" rows="3" maxlength="4000" required></textarea>
+            <button type="submit" class="button primary">Panoya ekle</button>
+          </form>
+          <div id="idea-cards"></div>
+        </div>
+      </section>
+      <section id="meeting-pane" aria-labelledby="meeting-title" hidden>
+        <div class="panel-head"><h2 id="meeting-title">Toplantı Odası</h2><button type="button" class="icon-button" data-drawer-close aria-label="Paneli kapat">×</button></div>
+        <div class="agent-pane-body">
+          <div class="meeting-host office-note">
+            <div><strong id="meeting-host-name">Kalite Sorumlusu</strong><p id="meeting-host-status"></p></div>
+            <button type="button" class="button secondary" id="meeting-host-settings" hidden>Bağla</button>
+          </div>
+          <form id="meeting-form">
+            <label for="meeting-agenda">Gündem</label>
+            <textarea id="meeting-agenda" rows="4" maxlength="5000" placeholder="Ör. Son üç videonun performansını değerlendir ve sonraki deneyi öner." required></textarea>
+            <fieldset id="meeting-participants"><legend>Katılımcılar <span id="meeting-count" class="muted"></span></legend><div id="meeting-roster"></div></fieldset>
+            <div class="voice-actions"><button type="submit" id="meeting-start" class="button primary">Toplantıyı başlat</button></div>
+          </form>
+          <section id="meeting-session" aria-labelledby="meeting-session-title" hidden>
+            <h2 id="meeting-session-title">Toplantı analizleri</h2>
+            <p id="meeting-session-agenda"></p>
+            <div id="meeting-results"></div>
+            <div class="agent-tools">
+              <button id="meeting-director" type="button" class="button secondary">Yöneticiye aktar</button>
+              <button id="meeting-end" type="button" class="button secondary">Toplantıyı bitir</button>
+            </div>
+            <details class="office-note" id="meeting-review">
+              <summary>Kalite ve performans</summary>
+              <p id="meeting-review-connection"></p>
+              <button type="button" class="button secondary" id="meeting-review-settings" hidden>Analisti bağla</button>
+              <fieldset id="meeting-review-choices"><legend>İncelenecek çıktılar</legend><div id="meeting-review-jobs"></div></fieldset>
+              <p id="meeting-review-metrics"></p>
+              <div class="agent-tools">
+                <button type="button" class="button primary" id="meeting-review-run">Kaliteyi değerlendir</button>
+                <button type="button" class="button secondary" id="meeting-news-run">Güncel gelişmeleri tara</button>
+              </div>
+              <p id="meeting-news-connection"></p>
+              <p id="meeting-review-status" role="status" hidden></p>
+              <div id="meeting-review-report" hidden></div>
+              <div id="meeting-news-report" hidden></div>
+            </details>
+          </section>
+        </div>
+      </section>
+      <section id="library-pane" aria-labelledby="library-title" hidden>
+        <div class="panel-head"><h2 id="library-title">Kaynak ve not arşivi</h2><div class="drawer-actions"><button type="button" class="button secondary back-button" id="library-back">Geri</button><button type="button" class="icon-button" data-drawer-close aria-label="Paneli kapat">×</button></div></div>
+        <div class="agent-pane-body">
+          <details class="office-note" id="library-editor">
+            <summary>Kaynak veya kısa not ekle</summary>
+            <form id="library-form">
+              <label>Tür <select id="library-kind"><option value="source">Kaynak / transkript</option><option value="note">Kısa not</option></select></label>
+              <label id="library-file-field">Dosya seç <input id="library-file" type="file" accept=".md,.txt,.markdown"></label>
+              <label>Başlık <input id="library-name" maxlength="100" required></label>
+              <label id="library-link-field" hidden>İlgili kaynak <select id="library-link"></select></label>
+              <label>Metin <textarea id="library-text" rows="5" maxlength="72000" required></textarea></label>
+              <button type="submit" class="button primary">Arşive kaydet</button>
+            </form>
+          </details>
+          <div id="library-records"></div>
+        </div>
+      </section>
+      <section id="memory-pane" aria-labelledby="memory-title" hidden>
+        <div class="panel-head"><h2 id="memory-title">Ajan hafızası</h2><div class="drawer-actions"><button type="button" class="button secondary back-button" id="memory-back">Geri</button><button type="button" class="icon-button" data-drawer-close aria-label="Paneli kapat">×</button></div></div>
+        <form id="memory-form" class="agent-pane-body">
+          <label for="memory-rules">Kalıcı çalışma kuralları</label>
+          <textarea id="memory-rules" rows="4" maxlength="4000" aria-describedby="memory-rules-help" placeholder="Ör. Video başlıklarında emoji kullanma."></textarea>
+          <p id="memory-rules-help">Her satıra bir kural yaz. Görev verirken ayrı satırda “Kalıcı kural: …” veya “Bundan sonra …” yazarsan bu ajan kuralı burada saklar.</p>
+          <div id="memory-team-field" hidden>
+            <label for="memory-team-rules">Tüm ekibin çalışma kuralları</label>
+            <textarea id="memory-team-rules" rows="4" maxlength="4000" aria-describedby="memory-team-help"></textarea>
+            <p id="memory-team-help">Yönetim sohbetinde ayrı satırda “Ekip kuralı: …” yazarak bütün ekibe kural ekleyebilirsin.</p>
+          </div>
+          <label for="memory-note">Proje notları</label>
+          <textarea id="memory-note" rows="6" maxlength="6000" placeholder="Tercihler, kaynaklar ve alınan kararlar…"></textarea>
+          <button type="submit" class="button primary">Hafızayı kaydet</button>
+        </form>
+      </section>
+    </aside>
+  </main>
+
+  <dialog id="backup-dialog" aria-labelledby="backup-title">
+    <div class="dialog-head"><h2 id="backup-title">Ofis yedeği</h2><button type="button" data-close class="icon-button" aria-label="Kapat">×</button></div>
+    <p>Ajan ayarlarını, görev geçmişini, notları ve fikir panosunu bir JSON dosyasıyla taşı.</p>
+    <div class="import-actions">
+      <button type="button" class="button secondary" id="export-backup">Yedeği indir</button>
+      <button type="button" class="button secondary" id="pick-backup">Yedek dosyası seç</button>
+    </div>
+    <input type="file" id="backup-file" accept=".json,application/json" hidden>
+    <p class="dialog-note" id="backup-status" role="status" hidden></p>
+    <button type="button" class="button primary" id="apply-backup" hidden>Yedeği geri yükle</button>
+  </dialog>
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <div class="dialog-head"><h2 id="import-title">Çalışanlar</h2><button type="button" data-close class="icon-button" aria-label="Kapat">×</button></div>
+    <div id="import-existing">
+      <fieldset class="worker-fields" id="current-workers">
+        <legend>Ofisteki çalışanlar <span class="muted" id="current-worker-count"></span></legend>
+        <div id="current-worker-list"></div>
+      </fieldset>
+      <p>Çalışanların görev yapabilmesi için önce <button class="text-button" id="import-connect-account" type="button">Yapay zekanı bağla</button> menüsünden ilgili sağlayıcı hesabını bağla.</p>
+      <div class="import-actions">
+        <button class="button primary" id="discover-account-agents" type="button">Hesaplardaki ajanları bul</button>
+        <button class="button secondary" id="discover-agents" type="button">Klasörden bul</button>
+        <button class="button secondary" id="import-file" type="button">Dosya seç</button>
+        <button class="button secondary" id="import-folder" type="button">Klasör seç</button>
+        <button class="button secondary" id="reload-folder" type="button">Yerel ajan klasörünü tara</button>
+      </div>
+      <p class="dialog-note">Desteklenen biçimler · JSON, Markdown, YAML, TOML ve TXT</p>
+      <p id="import-status" role="status" hidden></p>
+      <form id="discovered-agents" hidden>
+        <fieldset class="worker-fields">
+          <legend>Bulunan ajanlar</legend>
+          <div id="discovered-agent-list"></div>
+        </fieldset>
+        <div class="import-actions">
+          <button class="button primary" id="add-discovered-agents" type="submit" disabled>Seçilen ajanları ekle</button>
+        </div>
+      </form>
+      <details class="office-note" id="removed-workers" hidden>
+        <summary>Çıkarılan çalışanlar <span class="muted" id="removed-worker-count"></span></summary>
+        <div id="removed-worker-list"></div>
+      </details>
+      <details class="office-note" id="pending-workers" hidden>
+        <summary>Bağlantı bekleyen çalışanlar <span class="muted" id="pending-worker-count"></span></summary>
+        <div id="pending-worker-list"></div>
+      </details>
+      <div class="create-worker-entry">
+        <p>Yönetici senin için yeni bir çalışan hazırlayabilir.</p>
+        <button class="button primary" id="open-create-worker" type="button">Yönetici ile hazırla</button>
+      </div>
+    </div>
+    <form id="create-worker" hidden>
+      <button class="button secondary" id="back-to-import" type="button">← Dosyadan ekle</button>
+      <fieldset class="fields worker-fields">
+        <legend>Yeni çalışanın bağlantısı</legend>
+        <label class="wide">Sağlayıcı <select name="provider" required></select></label>
+        <div class="wide model-controls" id="worker-model-field" hidden>
+          <label>Model seçimi <select name="modelChoice" aria-describedby="worker-model-help"></select></label>
+          <label><span data-model-label>Model kimliği</span><input name="model" maxlength="150" pattern=".*\S.*" title="Kimlik yalnızca boşluklardan oluşamaz." spellcheck="false" autocomplete="off" aria-describedby="worker-model-help"></label>
+          <small id="worker-model-help" data-model-help></small>
+          <a data-model-docs target="_blank" rel="noopener noreferrer" hidden>Resmî model listesi</a>
+        </div>
+        <label class="wide" id="worker-effort-field" hidden>Akıl yürütme eforu <select name="effort"></select></label>
+        <label class="wide">Çalışan ne yapacak?
+          <textarea name="brief" rows="3" maxlength="4000" required placeholder="Ör. YouTube videolarıma İngilizce dublaj hazırlasın." aria-describedby="worker-brief-help"></textarea>
+          <small id="worker-brief-help">Bir cümle yeter. Yönetici görev adımlarını ve çıktı kurallarını yazar.</small>
+        </label>
+      </fieldset>
+      <div class="import-actions worker-actions">
+        <button class="button primary" id="generate-worker" type="submit">Talimat taslağı hazırla</button>
+        <button class="button secondary" id="connect-worker-manager" type="button" hidden>Yöneticiyi bağla</button>
+      </div>
+      <p id="worker-status" class="dialog-note" role="status" hidden></p>
+      <fieldset class="fields worker-fields" id="worker-draft" hidden>
+        <legend>Çalışan taslağı</legend>
+        <label>Ad <input name="name" maxlength="60"></label>
+        <label>Rol <input name="role" maxlength="100"></label>
+        <label class="wide">Talimat dosyası <textarea name="instructions" rows="6" maxlength="48000"></textarea></label>
+        <details class="office-note wide"><summary>Skill bağla</summary><div id="worker-skills"></div></details>
+        <div class="wide dialog-actions">
+          <button class="button secondary" id="download-worker" type="button">Ajan dosyasını indir</button>
+          <button class="button primary" id="save-worker" type="button">Ofise ekle</button>
+        </div>
+      </fieldset>
+    </form>
+  </dialog>
+  <dialog id="code-dialog" aria-labelledby="code-title">
+    <form method="dialog">
+      <div class="dialog-head"><h2 id="code-title">Proje klasörüne yazma izni</h2></div>
+      <p id="code-agent"></p>
+      <label for="code-path">Proje klasörü</label>
+      <div class="code-path-row"><input id="code-path" maxlength="500" placeholder="/home/kullanici/projem" autocomplete="off" spellcheck="false"><button type="button" id="code-browse" class="button secondary" hidden>Gözat…</button></div>
+      <label for="code-level">Yetkiler</label>
+      <select id="code-level"><option value="edit">Yalnızca dosya düzenleme (komut yok)</option><option value="safe">Düzenleme + güvenli komutlar (git inceleme, test, derleme)</option><option value="ask">Düzenleme + komutlar için sor (Claude Code)</option><option value="full">Düzenleme + tüm komutlar (riskli)</option></select>
+      <p class="dialog-note" id="code-note"></p>
+      <div id="code-allow-field" hidden><label for="code-allow-list">Ek izinli komutlar (her satıra bir komut ön eki, ör. npm run dev)</label><textarea id="code-allow-list" rows="3" maxlength="1500" spellcheck="false"></textarea></div>
+      <label id="code-risk-field" class="code-risk" hidden><input type="checkbox" id="code-risk"> Riskleri anladım: ajan bu bilgisayarda istediği komutu çalıştırabilir.</label>
+      <p id="code-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="button secondary" value="deny" type="submit">Vazgeç</button>
+        <button class="button primary" id="code-allow" type="button">İzin ver</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="consent-dialog" aria-labelledby="consent-title">
+    <form method="dialog">
+      <div class="dialog-head"><h2 id="consent-title">Hesabını kullanma izni</h2></div>
+      <p id="consent-text"></p>
+      <p class="dialog-note">İzni istediğin zaman <strong>Yapay zekanı bağla</strong> penceresinden geri alabilirsin. Parola ve oturum belirteçlerin ofis tarafından okunmaz ya da saklanmaz. Oturumu yalnızca ilgili CLI yönetir.</p>
+      <div class="dialog-actions">
+        <button class="button secondary" value="deny" type="submit">Vazgeç</button>
+        <button class="button primary" value="allow" type="submit" autofocus>İzin ver</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="command-dialog" aria-labelledby="command-title">
+    <form method="dialog">
+      <div class="dialog-head"><h2 id="command-title">Komut izni</h2></div>
+      <p id="command-text"></p>
+      <pre id="command-list" class="command-list"></pre>
+      <p class="dialog-note">İzin verirsen ajan bu komutu çalıştırır. Sudo ve birkaç yıkıcı komut yine engellidir. Reddedersen ajan komutsuz devam eder.</p>
+      <div class="dialog-actions">
+        <button class="button secondary" value="deny" type="submit">Reddet</button>
+        <button class="button secondary" value="all" type="submit">Bu görevde hepsine izin ver</button>
+        <button class="button primary" value="allow" type="submit" autofocus>İzin ver</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="connection-dialog" aria-labelledby="connection-title">
+    <div class="dialog-head">
+      <h2 id="connection-title">Yapay zekanı bağla</h2>
+      <button type="button" data-close class="icon-button" aria-label="Kapat">×</button>
+    </div>
+    <div class="fields">
+      <label class="wide">Hesap
+        <select id="connection-provider">
+          <option value="codex">ChatGPT · Codex CLI</option>
+          <option value="claude-code">Anthropic · Claude Code</option>
+          <option value="gemini-cli">Google · Gemini CLI</option>
+        </select>
+      </label>
+    </div>
+    <p id="connection-status" class="dialog-note" role="status"></p>
+    <div class="import-actions">
+      <button class="button primary" id="codex-sign-in" type="button" hidden>ChatGPT ile giriş yap</button>
+      <button class="button secondary" id="check-connection" type="button">Bağlantıyı kontrol et</button>
+      <button class="button secondary" id="revoke-consent" type="button" hidden>İznimi geri al</button>
+      <a id="connection-guide" class="button secondary" target="_blank" rel="noopener noreferrer">Giriş kılavuzu</a>
+    </div>
+  </dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form">
+      <div class="dialog-head">
+        <div class="settings-identity"><div id="settings-portrait"></div><h2 id="settings-title">Ajan ayarları</h2></div>
+        <button type="button" data-close class="icon-button" aria-label="Kapat">×</button>
+      </div>
+      <div class="settings-tabs" role="tablist" aria-label="Ajan ayarları">
+        <button type="button" role="tab" id="tab-model" aria-controls="settings-model" aria-selected="true">Model ve efor</button>
+        <button type="button" role="tab" id="tab-instructions" aria-controls="settings-instructions" aria-selected="false" tabindex="-1">Talimat dosyası</button>
+        <button type="button" role="tab" id="tab-skills" aria-controls="settings-skills" aria-selected="false" tabindex="-1">Skill’ler</button>
+        <button type="button" role="tab" id="tab-profile" aria-controls="settings-profile" aria-selected="false" tabindex="-1">Profil</button>
+      </div>
+      <section class="fields" id="settings-model" role="tabpanel" aria-labelledby="tab-model">
+        <label class="wide">Sağlayıcı <select name="provider" aria-describedby="provider-note"></select></label>
+        <div class="wide model-controls" id="model-field" hidden>
+          <label>Model seçimi <select name="modelChoice" aria-describedby="settings-model-help"></select></label>
+          <label><span data-model-label>Model kimliği</span><input name="model" maxlength="150" pattern=".*\S.*" title="Kimlik yalnızca boşluklardan oluşamaz." spellcheck="false" autocomplete="off" aria-describedby="settings-model-help"></label>
+          <small id="settings-model-help" data-model-help></small>
+          <a data-model-docs target="_blank" rel="noopener noreferrer" hidden>Resmî model listesi</a>
+        </div>
+        <label class="wide" id="effort-field" hidden>Akıl yürütme eforu
+          <select name="effort"><option value="">CLI varsayılanı</option><option value="low">Düşük</option><option value="medium">Orta</option><option value="high">Yüksek</option><option value="xhigh">Çok yüksek</option></select>
+        </label>
+        <p class="wide dialog-note" id="provider-note"></p>
+      </section>
+      <section class="fields" id="settings-instructions" role="tabpanel" aria-labelledby="tab-instructions" hidden>
+        <p class="wide dialog-note" id="instruction-source" hidden></p>
+        <label class="wide">Etkin talimat <textarea name="instructions" rows="10" maxlength="48000" spellcheck="false"></textarea></label>
+        <div class="wide import-actions">
+          <button type="button" class="button secondary" id="load-instructions">Dosyadan yükle</button>
+          <button type="button" class="button secondary" id="reset-instructions">Kaynak talimatı getir</button>
+          <button type="button" class="button secondary" id="download-instructions">Talimatı indir</button>
+        </div>
+        <p class="wide dialog-note" id="instruction-status" role="status">Kaydettiğin metin ajanın sonraki görevlerinde kullanılır.</p>
+        <input type="file" id="instruction-file" accept=".txt,.md,.mdc,.markdown,.json,.yaml,.yml,.toml" hidden>
+      </section>
+      <section class="fields" id="settings-skills" role="tabpanel" aria-labelledby="tab-skills" hidden>
+        <div class="wide" id="settings-skill-picker"></div>
+      </section>
+      <section class="fields" id="settings-profile" role="tabpanel" aria-labelledby="tab-profile" hidden>
+        <label>Ad <input name="name" maxlength="60" required></label>
+        <label>Rol <input name="role" maxlength="100"></label>
+        <label>Renk <input name="color" type="color"></label>
+        <label>Gövde <select name="style"><option value="square">Köşeli</option><option value="round">Yuvarlak</option><option value="visor">Vizörlü</option><option value="ears">Kulaklıklı</option></select></label>
+        <label>Yüz <select name="face"><option value="smile">Gülümseme</option><option value="wink">Göz kırpma</option><option value="happy">Neşeli</option><option value="sleepy">Sakin</option></select></label>
+        <label id="room-field">Uzmanlık odası <select name="room"><option value="">Role göre otomatik</option></select></label>
+      </section>
+      <div class="dialog-actions"><button class="button secondary danger" id="remove-agent" type="button">Ofisten kaldır</button><button class="button primary" type="submit">Kaydet</button></div>
+    </form>
+  </dialog>
+  <template id="skill-picker-template">
+    <div class="skill-picker">
+      <p class="dialog-note">Seçtiğin skill’lerin talimatları bu ajanın görevlerinde kullanılır.</p>
+      <div class="skill-items"></div>
+      <button type="button" class="button secondary load-skill">Skill dosyası yükle</button>
+      <input type="file" class="skill-file" accept=".md,.mdc,.markdown" multiple hidden />
+      <p class="dialog-note skill-status" role="status" hidden></p>
+    </div>
+  </template>
+  <dialog id="language-dialog" class="language-dialog" aria-labelledby="language-title">
+    <h2 id="language-title" data-no-i18n>Dil seçin · Choose your language · Sprache wählen · Choisissez votre langue · Elige tu idioma</h2>
+    <div class="language-grid">
+      <button type="button" class="button secondary" data-lang="tr" data-no-i18n>Türkçe</button>
+      <button type="button" class="button secondary" data-lang="en" data-no-i18n>English</button>
+      <button type="button" class="button secondary" data-lang="de" data-no-i18n>Deutsch</button>
+      <button type="button" class="button secondary" data-lang="fr" data-no-i18n>Français</button>
+      <button type="button" class="button secondary" data-lang="es" data-no-i18n>Español</button>
+    </div>
+  </dialog>
+  <dialog id="director-dialog" class="director-dialog" aria-labelledby="director-title">
+    <div class="dialog-head"><div class="director-identity"><span id="director-chat-portrait"></span><div><h2 id="director-title">Yönetici</h2><p id="director-mode" class="dialog-note"></p></div></div><div class="director-actions"><button type="button" id="director-settings" class="button secondary">Ayarlar</button><button type="button" data-drawer-close class="icon-button" aria-label="Kapat">×</button></div></div>
+    <div id="director-thread" class="director-thread" role="log" aria-label="Yönetim sohbeti" aria-live="polite"></div>
+    <div class="agent-tools director-tools"><button type="button" class="button secondary" id="director-memory">Hafıza</button><button type="button" class="button secondary" id="director-library">Arşiv</button><button type="button" class="button secondary" id="director-create-worker" aria-haspopup="dialog">Çalışan oluştur</button></div>
+    <details class="office-note" id="director-usage"><summary>Ekip ve abonelik kullanımı</summary><div id="team-usage"></div></details>
+    <details class="office-note" id="director-decisions"><summary>Karar ve etkinlik günlüğü <span class="muted" id="decision-count"></span></summary>
+      <select id="decision-filter" aria-label="Günlük süzgeci"><option value="all">Hepsi</option><option value="decisions">Yönetici kararları</option><option value="activity">Çalışan işleri ve genel olaylar</option></select>
+      <ol id="decision-list" class="decision-list"></ol>
+      <button type="button" class="button secondary" id="decision-clear" hidden>Günlüğü temizle</button>
+    </details>
+    <details class="office-note" id="director-overview"><summary>Ajan ayrıntıları ve token kullanımı</summary><div></div>
+      <div class="ready-tasks" id="director-presets"></div>
+    </details>
+    <p id="director-error" role="alert" hidden></p>
+    <form id="director-form" class="task-input">
+      <div class="session-bar" data-session-bar="director">
+              <div class="session-row"><label>Oturum <select class="session-select"></select></label><button type="button" class="button secondary session-new">Yeni oturum</button><button type="button" class="button secondary session-end" hidden>Oturumu sil</button></div>
+              <div class="session-create" hidden><input maxlength="60" placeholder="Ör. Video 12 · RAG" aria-label="Oturum adı"><button type="button" class="button primary session-save">Oluştur</button><button type="button" class="button secondary session-cancel">Vazgeç</button></div>
+              <p class="session-note muted"></p>
+            </div>
+      <textarea id="director-prompt" rows="2" maxlength="12000" placeholder="Ör. YouTube performansını incele ve bir bülten taslağı çıkar." aria-label="Proje brifi" required></textarea>
+      <div class="voice-actions"><button type="submit" class="button primary" id="ask-director">Yöneticiye gönder</button></div>
+    </form>
+  </dialog>
+  <template id="agent-overview-template">
+    <section class="agent-overview" aria-label="Ajan çalışma özeti">
+      <div class="usage-card">
+        <div class="usage-head"><h3>Token kullanımı</h3>
+          <div class="usage-period" role="group" aria-label="Kullanım dönemi">
+            <button type="button" data-period="day">Günlük</button><button type="button" data-period="week">Haftalık</button>
+            <button type="button" data-period="month">Aylık</button><button type="button" data-period="all">Tüm zamanlar</button>
+          </div>
+        </div>
+        <div class="usage-body" aria-live="polite">
+          <p class="usage-total"></p>
+          <p class="usage-detail muted"></p>
+        </div>
+      </div>
+      <dl class="agent-facts">
+        <div><dt>Sağlayıcı</dt><dd data-fact="provider"></dd></div>
+        <div><dt>Model</dt><dd data-fact="model"></dd></div>
+        <div><dt>Efor</dt><dd data-fact="effort"></dd></div>
+        <div><dt>Son görevin araçları</dt><dd data-fact="tools"></dd></div>
+        <div class="wide"><dt>Bağlı skill’ler</dt><dd data-fact="skills"></dd></div>
+        <div class="wide"><dt>Görevi</dt><dd data-fact="role"></dd></div>
+        <div class="wide"><dt data-task-label>Son görev</dt><dd data-fact="task"></dd></div>
+      </dl>
+    </section>
+  </template>
+  <input type="file" id="files" multiple accept=".json,.md,.mdc,.markdown,.yaml,.yml,.toml,.txt" hidden>
+  <input type="file" id="folder" multiple webkitdirectory hidden>
+  <input type="file" id="discover-folder" multiple webkitdirectory hidden>
+  <div id="toast" role="status" hidden></div>
+  <script type="module" src="ui/app.js"></script>
+</body>
+</html>

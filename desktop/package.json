@@ -1,0 +1,17 @@
+{
+  "name": "simaybi-ofisim",
+  "productName": "simaybi Ofisim",
+  "version": "1.0.1",
+  "description": "Yerel üç boyutlu ajan ofisi",
+  "author": "simaybi",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "build": "node build.cjs"
+  },
+  "devDependencies": {
+    "@electron/fuses": "2.1.3",
+    "@electron/packager": "20.3.1"
+  }
+}

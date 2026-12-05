@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=simaybi | Ofisim
+Comment=Yerel üç boyutlu ajan ofisi
+Exec=/opt/simaybi-ofisim/simaybi-ofisim
+Icon=simaybi-ofisim
+Categories=Office;
+Terminal=false
+StartupWMClass=simaybi-ofisim
